@@ -4,6 +4,13 @@ const messages = document.querySelector("#messages");
 const newChat = document.querySelector("#newChat");
 const matureMode = document.querySelector("#matureMode");
 const status = document.querySelector("#status");
+const voiceInput = document.querySelector("#voiceInput");
+const voiceOutput = document.querySelector("#voiceOutput");
+const voiceStatus = document.querySelector("#voiceStatus");
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let listening = false;
 
 function addMessage(role, text) {
   const el = document.createElement("div");
@@ -17,8 +24,21 @@ function addMessage(role, text) {
 }
 
 function resetChat() {
+  speechSynthesis.cancel();
   messages.innerHTML = '<div class="message assistant"><strong>NaRye AI</strong><span>New conversation. What are we creating?</span></div>';
   status.textContent = "Ready";
+  voiceStatus.textContent = "Voice ready";
+}
+
+function speak(text) {
+  if (!voiceOutput.checked || !("speechSynthesis" in window) || !text.trim()) return;
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text.trim());
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  utterance.onstart = () => voiceStatus.textContent = "NaRye is speaking…";
+  utterance.onend = () => voiceStatus.textContent = "Voice ready";
+  speechSynthesis.speak(utterance);
 }
 
 newChat.addEventListener("click", resetChat);
@@ -27,16 +47,66 @@ matureMode.addEventListener("change", () => {
   status.textContent = matureMode.checked ? "18+ creative mode" : "Ready";
 });
 
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = navigator.language || "en-US";
+
+  recognition.onstart = () => {
+    listening = true;
+    voiceInput.textContent = "⏹";
+    voiceStatus.textContent = "Listening…";
+  };
+
+  recognition.onresult = (event) => {
+    let transcript = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+    }
+    promptInput.value = transcript;
+  };
+
+  recognition.onerror = (event) => {
+    listening = false;
+    voiceInput.textContent = "🎙️";
+    voiceStatus.textContent = `Voice input error: ${event.error}`;
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    voiceInput.textContent = "🎙️";
+    if (!voiceStatus.textContent.startsWith("Voice input error")) {
+      voiceStatus.textContent = "Voice ready";
+    }
+  };
+
+  voiceInput.addEventListener("click", () => {
+    if (listening) recognition.stop();
+    else {
+      speechSynthesis.cancel();
+      recognition.start();
+    }
+  });
+} else {
+  voiceInput.disabled = true;
+  voiceInput.title = "Voice input is not supported by this browser.";
+  voiceStatus.textContent = "Voice input is not supported by this browser";
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const prompt = promptInput.value.trim();
   if (!prompt) return;
 
+  speechSynthesis.cancel();
   addMessage("user", prompt);
   promptInput.value = "";
   const assistant = addMessage("assistant", "Thinking…");
   status.textContent = matureMode.checked ? "18+ creative mode" : "Thinking…";
+  voiceStatus.textContent = "Processing…";
   let started = false;
+  let fullResponse = "";
 
   try {
     const response = await fetch("/api/chat", {
@@ -75,6 +145,7 @@ form.addEventListener("submit", async (event) => {
             assistant.querySelector("span").textContent = "";
             started = true;
           }
+          fullResponse += data.text;
           assistant.querySelector("span").textContent += data.text;
           messages.scrollTop = messages.scrollHeight;
         }
@@ -83,8 +154,11 @@ form.addEventListener("submit", async (event) => {
     }
 
     status.textContent = matureMode.checked ? "18+ creative mode" : "Ready";
+    speak(fullResponse);
+    if (!voiceOutput.checked) voiceStatus.textContent = "Voice ready";
   } catch (error) {
     assistant.querySelector("span").textContent = "Error: " + error.message;
     status.textContent = "Error";
+    voiceStatus.textContent = "Voice ready";
   }
 });
