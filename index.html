@@ -35,7 +35,13 @@
       </div>
       <form id="chatForm" class="composer">
         <textarea id="prompt" rows="2" placeholder="Message NaRye AI..." required></textarea>
+        <button type="button" id="voiceInput" class="voice-button" aria-label="Start voice input">🎙️</button>
         <button type="submit">Send</button>
+      </form>
+      <div class="voice-controls">
+        <label><input id="voiceOutput" type="checkbox" checked> Speak NaRye responses</label>
+        <span id="voiceStatus">Voice ready</span>
+      </div>
       </form>
     </section>
   </main>
