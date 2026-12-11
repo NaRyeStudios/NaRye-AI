@@ -11,6 +11,15 @@
     <aside class="sidebar">
       <div class="brand">NaRye AI</div>
       <button id="newChat" class="secondary">+ New chat</button>
+
+      <label class="setting">
+        <input id="matureMode" type="checkbox">
+        <span>
+          <strong>18+ Mature Creative Mode</strong>
+          <small>For mature themes in your private creative work. Provider policies still apply.</small>
+        </span>
+      </label>
+
       <div class="sidebar-note">Creative intelligence for writing, music, film, research, coding, and digital media.</div>
     </aside>
     <section class="chat">
@@ -19,7 +28,7 @@
           <h1>NaRye AI</h1>
           <p>Your creative assistant</p>
         </div>
-        <span class="status">Ready</span>
+        <span id="status" class="status">Ready</span>
       </header>
       <div id="messages" class="messages">
         <div class="message assistant"><strong>NaRye AI</strong><span>What are we creating today?</span></div>
