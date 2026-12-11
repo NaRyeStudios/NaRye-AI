@@ -3,7 +3,7 @@ import { streamResponse, provider, model } from "../backend/ai/model-router.js";
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const { message } = req.body || {};
+  const { message, matureMode = false } = req.body || {};
   if (typeof message !== "string" || !message.trim()) {
     return res.status(400).json({ error: "Message is required." });
   }
@@ -14,7 +14,10 @@ export default async function handler(req, res) {
   res.setHeader("X-Accel-Buffering", "no");
 
   try {
-    const upstream = await streamResponse({ message });
+    const upstream = await streamResponse({
+      message: message.trim(),
+      matureMode: matureMode === true
+    });
     if (!upstream.body) throw new Error("The AI provider returned no response stream.");
 
     const reader = upstream.body.getReader();
