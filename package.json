@@ -1,0 +1,13 @@
+{
+  "name": "narye-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node backend/server.js",
+    "start": "node backend/server.js"
+  },
+  "dependencies": {
+    "@vercel/node": "^5.5.16"
+  }
+}
