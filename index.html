@@ -23,10 +23,26 @@
       <div class="sidebar-note">Creative intelligence for writing, music, film, research, coding, and digital media.</div>
     </aside>
     <section class="chat">
+      <div id="historyDrawer" class="history-drawer" aria-hidden="true">
+        <div class="history-head">
+          <strong>Conversation</strong>
+          <button type="button" id="closeHistory" class="icon-button" aria-label="Close conversation">✕</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+      <div id="miniBar" class="mini-bar hidden">
+        <span id="miniVoiceState">NaRye voice active</span>
+        <button type="button" id="expandChat">Open conversation</button>
+        <button type="button" id="stopMiniVoice">Stop voice</button>
+      </div>
       <header class="chat-header">
         <div>
           <h1>NaRye AI</h1>
           <p>Your creative assistant</p>
+          <div class="header-actions">
+            <button type="button" id="openHistory" class="small-button">Conversation</button>
+            <button type="button" id="minimizeChat" class="small-button">Minimize</button>
+          </div>
         </div>
         <span id="status" class="status">Ready</span>
       </header>
