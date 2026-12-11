@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NaRye AI</title>
+  <link rel="stylesheet" href="/frontend/styles.css">
+</head>
+<body>
+  <main class="app">
+    <aside class="sidebar">
+      <div class="brand">NaRye AI</div>
+      <button id="newChat" class="secondary">+ New chat</button>
+      <div class="sidebar-note">Creative intelligence for writing, music, film, research, coding, and digital media.</div>
+    </aside>
+    <section class="chat">
+      <header class="chat-header">
+        <div>
+          <h1>NaRye AI</h1>
+          <p>Your creative assistant</p>
+        </div>
+        <span class="status">Ready</span>
+      </header>
+      <div id="messages" class="messages">
+        <div class="message assistant"><strong>NaRye AI</strong><span>What are we creating today?</span></div>
+      </div>
+      <form id="chatForm" class="composer">
+        <textarea id="prompt" rows="2" placeholder="Message NaRye AI..." required></textarea>
+        <button type="submit">Send</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/frontend/app.js"></script>
+</body>
+</html>
