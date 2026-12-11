@@ -2,6 +2,8 @@ const form = document.querySelector("#chatForm");
 const promptInput = document.querySelector("#prompt");
 const messages = document.querySelector("#messages");
 const newChat = document.querySelector("#newChat");
+const matureMode = document.querySelector("#matureMode");
+const status = document.querySelector("#status");
 
 function addMessage(role, text) {
   const el = document.createElement("div");
@@ -14,8 +16,15 @@ function addMessage(role, text) {
   return el;
 }
 
-newChat.addEventListener("click", () => {
+function resetChat() {
   messages.innerHTML = '<div class="message assistant"><strong>NaRye AI</strong><span>New conversation. What are we creating?</span></div>';
+  status.textContent = "Ready";
+}
+
+newChat.addEventListener("click", resetChat);
+
+matureMode.addEventListener("change", () => {
+  status.textContent = matureMode.checked ? "18+ creative mode" : "Ready";
 });
 
 form.addEventListener("submit", async (event) => {
@@ -26,13 +35,17 @@ form.addEventListener("submit", async (event) => {
   addMessage("user", prompt);
   promptInput.value = "";
   const assistant = addMessage("assistant", "Thinking…");
+  status.textContent = matureMode.checked ? "18+ creative mode" : "Thinking…";
   let started = false;
 
   try {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: prompt })
+      body: JSON.stringify({
+        message: prompt,
+        matureMode: matureMode.checked
+      })
     });
 
     if (!response.ok) {
@@ -68,7 +81,10 @@ form.addEventListener("submit", async (event) => {
         if (data.type === "error") throw new Error(data.error);
       }
     }
+
+    status.textContent = matureMode.checked ? "18+ creative mode" : "Ready";
   } catch (error) {
     assistant.querySelector("span").textContent = "Error: " + error.message;
+    status.textContent = "Error";
   }
 });
