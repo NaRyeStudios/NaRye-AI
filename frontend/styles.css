@@ -51,3 +51,48 @@ button.secondary { width: 100%; background: #27272a; color: #fff; }
   .voice-controls { padding: 0 12px 12px; }
   .messages { padding: 18px 12px; }
 }
+
+
+.history-drawer {
+  position: absolute;
+  z-index: 20;
+  top: 76px;
+  left: 0;
+  width: min(420px, 92vw);
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  background: #111114;
+  border: 1px solid #3f3f46;
+  border-radius: 16px;
+  box-shadow: 0 18px 60px rgba(0,0,0,.45);
+  transform: translateY(-12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: .18s ease;
+}
+.history-drawer.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+.history-head { display:flex; justify-content:space-between; align-items:center; padding:16px; border-bottom:1px solid #27272a; }
+.history-list { padding:10px; }
+.history-item { width:100%; text-align:left; display:grid; gap:5px; margin-bottom:7px; background:#18181b; color:#fff; border:1px solid #27272a; }
+.history-item span { color:#a1a1aa; font-weight:400; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.history-empty { color:#a1a1aa; padding:18px; text-align:center; }
+.icon-button,.small-button { background:#27272a; color:#fff; padding:8px 11px; font-size:12px; }
+.header-actions { display:flex; gap:8px; margin-top:10px; }
+.chat-header { position:relative; }
+.mini-bar {
+  position:fixed; z-index:50; left:50%; bottom:18px; transform:translateX(-50%);
+  width:min(680px, calc(100% - 24px)); display:flex; align-items:center; gap:10px;
+  padding:10px 12px; background:#18181b; border:1px solid #3f3f46; border-radius:999px;
+  box-shadow:0 12px 40px rgba(0,0,0,.45);
+}
+.mini-bar span { flex:1; color:#a1a1aa; font-size:13px; }
+.mini-bar button { padding:8px 12px; font-size:12px; background:#27272a; color:#fff; }
+.mini-bar.hidden { display:none; }
+.chat-minimized .messages, .chat-minimized .composer, .chat-minimized .voice-controls { display:none; }
+.chat-minimized .chat { max-width:720px; }
+@media (max-width:720px) {
+  .history-drawer { top:64px; width:calc(100% - 24px); left:12px; }
+  .chat-header { align-items:flex-start; }
+  .header-actions { flex-wrap:wrap; justify-content:flex-end; }
+  .mini-bar { bottom:10px; border-radius:16px; }
+}
