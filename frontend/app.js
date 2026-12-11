@@ -11,6 +11,8 @@ const voiceStatus = document.querySelector("#voiceStatus");
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 let listening = false;
+let continuousVoice = false;
+let voiceTurnInProgress = false;
 
 function addMessage(role, text) {
   const el = document.createElement("div");
@@ -31,80 +33,40 @@ function resetChat() {
 }
 
 function speak(text) {
-  if (!voiceOutput.checked || !("speechSynthesis" in window) || !text.trim()) return;
-  speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text.trim());
-  utterance.rate = 1;
-  utterance.pitch = 1;
-  utterance.onstart = () => voiceStatus.textContent = "NaRye is speaking…";
-  utterance.onend = () => voiceStatus.textContent = "Voice ready";
-  speechSynthesis.speak(utterance);
-}
-
-newChat.addEventListener("click", resetChat);
-
-matureMode.addEventListener("change", () => {
-  status.textContent = matureMode.checked ? "18+ creative mode" : "Ready";
-});
-
-if (SpeechRecognition) {
-  recognition = new SpeechRecognition();
-  recognition.continuous = false;
-  recognition.interimResults = true;
-  recognition.lang = navigator.language || "en-US";
-
-  recognition.onstart = () => {
-    listening = true;
-    voiceInput.textContent = "⏹";
-    voiceStatus.textContent = "Listening…";
-  };
-
-  recognition.onresult = (event) => {
-    let transcript = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      transcript += event.results[i][0].transcript;
-    }
-    promptInput.value = transcript;
-  };
-
-  recognition.onerror = (event) => {
-    listening = false;
-    voiceInput.textContent = "🎙️";
-    voiceStatus.textContent = `Voice input error: ${event.error}`;
-  };
-
-  recognition.onend = () => {
-    listening = false;
-    voiceInput.textContent = "🎙️";
-    if (!voiceStatus.textContent.startsWith("Voice input error")) {
-      voiceStatus.textContent = "Voice ready";
-    }
-  };
-
-  voiceInput.addEventListener("click", () => {
-    if (listening) recognition.stop();
-    else {
-      speechSynthesis.cancel();
-      recognition.start();
-    }
+  if (!voiceOutput.checked || !("speechSynthesis" in window) || !text.trim()) return Promise.resolve();
+  return new Promise(resolve => {
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.trim());
+    utterance.rate = 1;
+    utterance.pitch = 1;
+    utterance.onstart = () => voiceStatus.textContent = "NaRye is speaking…";
+    utterance.onend = () => {
+      voiceStatus.textContent = continuousVoice ? "Listening for you…" : "Voice ready";
+      resolve();
+    };
+    utterance.onerror = () => resolve();
+    speechSynthesis.speak(utterance);
   });
-} else {
-  voiceInput.disabled = true;
-  voiceInput.title = "Voice input is not supported by this browser.";
-  voiceStatus.textContent = "Voice input is not supported by this browser";
 }
 
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const prompt = promptInput.value.trim();
-  if (!prompt) return;
-
+function startListening() {
+  if (!recognition || listening || voiceTurnInProgress) return;
   speechSynthesis.cancel();
+  try { recognition.start(); } catch {}
+}
+
+function stopListening() {
+  if (recognition && listening) recognition.stop();
+}
+
+async function sendPrompt(prompt) {
+  if (!prompt || voiceTurnInProgress) return;
+  voiceTurnInProgress = true;
   addMessage("user", prompt);
   promptInput.value = "";
   const assistant = addMessage("assistant", "Thinking…");
   status.textContent = matureMode.checked ? "18+ creative mode" : "Thinking…";
-  voiceStatus.textContent = "Processing…";
+  voiceStatus.textContent = continuousVoice ? "NaRye is thinking…" : "Processing…";
   let started = false;
   let fullResponse = "";
 
@@ -112,10 +74,7 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: prompt,
-        matureMode: matureMode.checked
-      })
+      body: JSON.stringify({ message: prompt, matureMode: matureMode.checked })
     });
 
     if (!response.ok) {
@@ -130,7 +89,6 @@ form.addEventListener("submit", async (event) => {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-
       buffer += decoder.decode(value, { stream: true });
       const events = buffer.split("\n\n");
       buffer = events.pop() || "";
@@ -138,7 +96,6 @@ form.addEventListener("submit", async (event) => {
       for (const event of events) {
         const line = event.split("\n").find(x => x.startsWith("data:"));
         if (!line) continue;
-
         const data = JSON.parse(line.replace(/^data:\s*/, ""));
         if (data.type === "delta") {
           if (!started) {
@@ -154,11 +111,97 @@ form.addEventListener("submit", async (event) => {
     }
 
     status.textContent = matureMode.checked ? "18+ creative mode" : "Ready";
-    speak(fullResponse);
-    if (!voiceOutput.checked) voiceStatus.textContent = "Voice ready";
+    if (continuousVoice) {
+      await speak(fullResponse);
+      startListening();
+    } else {
+      await speak(fullResponse);
+      if (!voiceOutput.checked) voiceStatus.textContent = "Voice ready";
+    }
   } catch (error) {
     assistant.querySelector("span").textContent = "Error: " + error.message;
     status.textContent = "Error";
     voiceStatus.textContent = "Voice ready";
+  } finally {
+    voiceTurnInProgress = false;
   }
+}
+
+newChat.addEventListener("click", resetChat);
+
+matureMode.addEventListener("change", () => {
+  status.textContent = matureMode.checked ? "18+ creative mode" : "Ready";
+});
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = navigator.language || "en-US";
+
+  recognition.onstart = () => {
+    listening = true;
+    voiceInput.textContent = "⏹";
+    voiceStatus.textContent = "Listening…";
+  };
+
+  recognition.onresult = (event) => {
+    let finalTranscript = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i];
+      if (result.isFinal) finalTranscript += result[0].transcript;
+      else promptInput.value = result[0].transcript;
+    }
+    if (finalTranscript.trim()) {
+      promptInput.value = "";
+      sendPrompt(finalTranscript.trim());
+      stopListening();
+    }
+  };
+
+  recognition.onerror = (event) => {
+    listening = false;
+    voiceInput.textContent = "🎙️";
+    voiceStatus.textContent = `Voice input error: ${event.error}`;
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    voiceInput.textContent = "🎙️";
+    if (continuousVoice && !voiceTurnInProgress && !voiceStatus.textContent.startsWith("Voice input error")) {
+      voiceStatus.textContent = "Listening for you…";
+    } else if (!voiceStatus.textContent.startsWith("Voice input error")) {
+      voiceStatus.textContent = "Voice ready";
+    }
+  };
+
+  voiceInput.addEventListener("click", () => {
+    continuousVoice = !continuousVoice;
+    if (continuousVoice) {
+      voiceInput.classList.add("active");
+      voiceInput.textContent = "⏹";
+      voiceStatus.textContent = "Listening for you…";
+      startListening();
+    } else {
+      voiceInput.classList.remove("active");
+      stopListening();
+      speechSynthesis.cancel();
+      voiceInput.textContent = "🎙️";
+      voiceStatus.textContent = "Voice ready";
+    }
+  });
+} else {
+  voiceInput.disabled = true;
+  voiceInput.title = "Voice input is not supported by this browser.";
+  voiceStatus.textContent = "Voice input is not supported by this browser";
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const prompt = promptInput.value.trim();
+  if (!prompt) return;
+  continuousVoice = false;
+  voiceInput.classList.remove("active");
+  stopListening();
+  await sendPrompt(prompt);
 });
