@@ -22,10 +22,11 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const prompt = promptInput.value.trim();
   if (!prompt) return;
+
   addMessage("user", prompt);
   promptInput.value = "";
-
   const assistant = addMessage("assistant", "Thinking…");
+  let started = false;
 
   try {
     const response = await fetch("/api/chat", {
@@ -33,9 +34,41 @@ form.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: prompt })
     });
-    const data = await response.json();
-    assistant.querySelector("span").textContent = data.reply || data.error || "No response returned.";
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "Request failed.");
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split("\n\n");
+      buffer = events.pop() || "";
+
+      for (const event of events) {
+        const line = event.split("\n").find(x => x.startsWith("data:"));
+        if (!line) continue;
+
+        const data = JSON.parse(line.replace(/^data:\s*/, ""));
+        if (data.type === "delta") {
+          if (!started) {
+            assistant.querySelector("span").textContent = "";
+            started = true;
+          }
+          assistant.querySelector("span").textContent += data.text;
+          messages.scrollTop = messages.scrollHeight;
+        }
+        if (data.type === "error") throw new Error(data.error);
+      }
+    }
   } catch (error) {
-    assistant.querySelector("span").textContent = "The backend is not connected yet. Check your server configuration.";
+    assistant.querySelector("span").textContent = "Error: " + error.message;
   }
 });
