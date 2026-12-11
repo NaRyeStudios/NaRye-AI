@@ -14,7 +14,75 @@ let listening = false;
 let continuousVoice = false;
 let voiceTurnInProgress = false;
 
-function addMessage(role, text) {
+const historyDrawer = document.querySelector("#historyDrawer");
+const historyList = document.querySelector("#historyList");
+const openHistory = document.querySelector("#openHistory");
+const closeHistory = document.querySelector("#closeHistory");
+const minimizeChat = document.querySelector("#minimizeChat");
+const miniBar = document.querySelector("#miniBar");
+const expandChat = document.querySelector("#expandChat");
+const stopMiniVoice = document.querySelector("#stopMiniVoice");
+const miniVoiceState = document.querySelector("#miniVoiceState");
+
+let conversationLog = JSON.parse(localStorage.getItem("naryeConversation") || "[]");
+
+function saveConversation(role, text) {
+  conversationLog.push({ role, text, time: Date.now() });
+  localStorage.setItem("naryeConversation", JSON.stringify(conversationLog.slice(-200)));
+}
+
+function renderHistory() {
+  historyList.innerHTML = "";
+  if (!conversationLog.length) {
+    historyList.innerHTML = '<div class="history-empty">No saved messages yet.</div>';
+    return;
+  }
+  conversationLog.forEach(item => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "history-item";
+    row.innerHTML = "<strong></strong><span></span>";
+    row.querySelector("strong").textContent = item.role === "user" ? "You" : "NaRye AI";
+    row.querySelector("span").textContent = item.text;
+    row.addEventListener("click", () => {
+      historyDrawer.classList.remove("open");
+      historyDrawer.setAttribute("aria-hidden", "true");
+    });
+    historyList.appendChild(row);
+  });
+}
+
+function toggleHistory(open) {
+  historyDrawer.classList.toggle("open", open);
+  historyDrawer.setAttribute("aria-hidden", String(!open));
+  if (open) renderHistory();
+}
+
+function toggleMiniMode(minimized) {
+  document.body.classList.toggle("chat-minimized", minimized);
+  miniBar.classList.toggle("hidden", !minimized);
+  if (minimized) {
+    miniVoiceState.textContent = continuousVoice ? "NaRye voice active" : "NaRye minimized";
+  }
+}
+
+openHistory.addEventListener("click", () => toggleHistory(true));
+closeHistory.addEventListener("click", () => toggleHistory(false));
+minimizeChat.addEventListener("click", () => toggleMiniMode(true));
+expandChat.addEventListener("click", () => toggleMiniMode(false));
+stopMiniVoice.addEventListener("click", () => {
+  continuousVoice = false;
+  stopListening();
+  speechSynthesis.cancel();
+  voiceInput.classList.remove("active");
+  voiceInput.textContent = "🎙️";
+  voiceStatus.textContent = "Voice ready";
+  toggleMiniMode(false);
+});
+renderHistory();
+
+
+function addMessage(role, text, persist = true) {
   const el = document.createElement("div");
   el.className = `message ${role}`;
   const label = role === "user" ? "You" : "NaRye AI";
@@ -22,6 +90,7 @@ function addMessage(role, text) {
   el.querySelector("span").textContent = text;
   messages.appendChild(el);
   messages.scrollTop = messages.scrollHeight;
+  if (persist) saveConversation(role, text);
   return el;
 }
 
@@ -111,6 +180,7 @@ async function sendPrompt(prompt) {
     }
 
     status.textContent = matureMode.checked ? "18+ creative mode" : "Ready";
+    saveConversation("assistant", fullResponse);
     if (continuousVoice) {
       await speak(fullResponse);
       startListening();
